@@ -28,11 +28,21 @@ def main() -> None:
     assert ENTRY.strip(), "entry is only whitespace"
     print(ENTRY)
     data = ENTRY.encode("utf-8")
-    (Path(__file__).resolve().parent / "entry.txt").write_bytes(data)
+    # /output FIRST: the gate reads /output/entry.txt. In the grader /bot
+    # is read-only, so the local copy is best effort only — it must never
+    # be able to fail the run.
+    Path("/output/entry.txt").write_bytes(data)
+    written = []
     try:
-        Path("/output/entry.txt").write_bytes(data)
+        (Path(__file__).resolve().parent / "entry.txt").write_bytes(data)
+        written.append(Path(__file__).resolve().parent / "entry.txt")
     except OSError:
         pass
+    # Read back every copy we wrote and fail loudly if one differs: a
+    # silent partial write would hand the gate a different plan.
+    for path in [Path("/output/entry.txt")] + written:
+        if path.read_bytes() != data:
+            raise ValueError(f"read-back mismatch in {path}")
 
 
 if __name__ == "__main__":
